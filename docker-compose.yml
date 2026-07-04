@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  # 1. PostgreSQL Database Container
+  db:
+    image: postgres:15-alpine
+    container_name: ecotrack_db
+    restart: always
+    environment:
+      POSTGRES_USER: esprit_admin
+      POSTGRES_PASSWORD: esprit_secret
+      POSTGRES_DB: ecotrack_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - ecotrack_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U esprit_admin -d ecotrack_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # 2. FastAPI Backend Container + AI Engine
+  backend:
+    build:
+      context: backend
+      dockerfile: Dockerfile
+    container_name: ecotrack_backend
+    restart: always
+    environment:
+      - DATABASE_URL=postgresql://esprit_admin:esprit_secret@db:5432/ecotrack_db
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - ecotrack_net
+
+  # 3. React Frontend Container
+  frontend:
+    build:
+      context: frontend
+      dockerfile: Dockerfile
+    container_name: ecotrack_frontend
+    restart: always
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - ecotrack_net
+
+networks:
+  ecotrack_net:
+    driver: bridge
+
+volumes:
+  postgres_data:
